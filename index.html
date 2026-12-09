@@ -245,6 +245,8 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
 body.editing{padding-bottom:96px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;max-width:calc(100vw - 32px)}
 body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+/* Public GitHub Pages build: hide all owner-only editing controls. */
+#editBtn, #editbar, .photo-tools, .only-edit { display: none !important; }
 </style>
 </head>
 <body>
@@ -634,13 +636,9 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   }
 
   function renderEditbar() {
-    $('#editbar').hidden = !editing;
-    document.body.classList.toggle('editing', editing);
-    $('#editBtn').textContent = editing ? 'Done' : 'Edit';
-    $('#editBtn').classList.toggle('active', editing);
-    $('#editState').textContent = dirty ? dirty + ' unsaved ' + (dirty === 1 ? 'change' : 'changes') : 'No unsaved changes';
-    $('#publishBtn').disabled = !dirty;
-    $('#discard').disabled = !dirty;
+    /* Editing controls are intentionally unavailable in the public build. */
+    editing = false;
+    document.body.classList.remove('editing');
   }
   function markDirty() { dirty++; renderEditbar(); }
   function renderAll() { renderHero(); renderStack(); renderProjects(); renderRoadmap(); renderConnect(); renderEditbar(); }
@@ -866,18 +864,11 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   tl('type help to see every command', 'dim'); termOut.scrollTop = 0;
   setInterval(tickClock, 20000);
 
-  /* Editing exists only for people who can publish new versions of this page (the owner). Everyone else gets the plain site. */
-  (function () {
-    var c = window.claude; if (!c || !c.use) return;
-    Promise.all([c.use('artifact'), c.use('user')]).then(function (r) {
-      artifactApi = r[0];
-      if (!r[0] || !r[1]) return null;
-      return r[1].canEdit();
-    }).then(function (ok) {
-      if (!ok) return;
-      canEdit = true; $('#editBtn').hidden = false; renderHero(); renderConnect();
-    }).catch(function () {});
-  })();
+  /* Public GitHub Pages build: no owner editor or publishing integration. */
+  canEdit = false;
+  editing = false;
+  artifactApi = null;
+  renderEditbar();
 })();
 </script>
 
