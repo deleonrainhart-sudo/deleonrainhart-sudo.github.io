@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-shell>Rainhart Portfolio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <meta data-shell name="claude:search" content="A dark, formal personal portfolio for a computer science student. A floating pill menu, a large hero card with a portrait and three things about the owner, big project tiles with detail views, a tech stack that filters projects, an interactive terminal, learning goals and contact links. The owner can add projects and a photo in the page. Light and dark themes. Also called a developer portfolio or personal website.">
 <meta data-shell name="claude:viewport-fit-sides" content="cover">
 <link data-shell rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Instrument+Sans:wght@400..700&display=swap">
@@ -305,14 +306,21 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     s.stack = s.stack || []; s.learning = s.learning || []; s.goals = s.goals || [];
     s.projects = (s.projects || []).map(function (p) {
       p.tech = p.tech || []; p.tags = p.tags || []; p.highlights = p.highlights || [];
-      p.repo = p.repo || ''; p.live = p.live || ''; p.details = p.details || '';
+      p.repo = p.repo || ''; p.live = p.live || ''; p.details = p.details || ''; p.image = p.image || '';
       return p;
     });
     return s;
   }
-  var state = normalize(JSON.parse($('#state').textContent));
+  var initialState = normalize(JSON.parse($('#state').textContent));
+  var state = normalize(JSON.parse(JSON.stringify(initialState)));
   var snapshot = JSON.stringify(state);
   var dirty = 0, editing = false, canEdit = false, artifactApi = null;
+  var SUPABASE_URL = 'https://slqjoiavnhwwjdugsgrc.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_p5CRRZrJsS8ghkxRZywE7w_C4Lz0cAI';
+  var ADMIN_UID = '347dff86-63b3-46e4-811c-9aca34fe1d8c';
+  var db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  var adminSession = null;
+  function adminUI(on) { canEdit = !!on; if (!canEdit) editing = false; $('#editBtn').hidden = !canEdit; $('#adminBtn').textContent = canEdit ? 'Sign out' : 'Admin Login'; renderEditbar(); renderHero(); renderProjects(); renderConnect(); }
   var filters = { tech: null, q: '' };
   var P = function () { return state.profile; };
 
@@ -323,19 +331,20 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
       '<a class="mark-link" href="#home" data-go="home" aria-label="Back to the top"><span class="mark" aria-hidden="true"></span></a>' +
       '<div class="plinks" id="nav"><a href="#home" data-go="home">Home</a><a href="#about" data-go="about">About</a><a href="#projects" data-go="projects">Projects</a><a href="#stack" data-go="stack">Stack</a><a href="#roadmap" data-go="roadmap">Roadmap</a><a href="#connect" data-go="connect">Connect</a></div>' +
       '<span class="sep" aria-hidden="true"></span>' +
-      '' +
+      '<button class="pbtn" id="editBtn" type="button" hidden>Edit</button>' +
+      '<button class="pbtn" id="adminBtn" type="button">Admin Login</button>' +
       '<button class="pbtn icon" id="themeBtn" type="button" aria-label="Switch between light and dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>' +
     '</nav></header>' +
     '<main id="content">' +
     '<section id="home" class="hero-sec wrap" aria-labelledby="hName"><div class="hero-card">' +
       '<div class="hero-text">' +
         '<p class="script i-am">I am</p><h1 id="hName"></h1>' +
-        '<p class="script lede">three things about me:</p>' +
+        '<p class="script lede">And here are three things about me:</p>' +
         '<ol class="three" id="three"></ol>' +
         '<div class="hero-links" id="heroLinks"></div>' +
       '</div>' +
       '<div class="portrait" id="portrait"><div class="ph" id="avatar"></div>' +
-        '<div class="photo-tools"></div>' +
+        '<div class="photo-tools"><button class="btn ghost small" id="photoBtn" type="button">Upload photo</button><button class="btn ghost small" id="photoDel" type="button">Remove photo</button></div>' +
         '<div class="pmeta"><span class="tag" id="pRole"></span><span id="pSchool"></span><span class="clock" id="pClock"></span></div>' +
       '</div>' +
       '<input id="photoIn" type="file" accept="image/*" hidden>' +
@@ -356,7 +365,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     '<section id="connect" class="sec wrap" aria-labelledby="connH"><div class="sec-head"><span class="label">Connect</span><h2 id="connH">Let\'s connect</h2><p>I\'m always interested in learning, collaborating, and exploring new ideas in technology.</p></div><p class="motto" id="motto"></p><div class="contacts" id="contacts"></div></section>' +
     '</main>' +
     '<footer><div class="foot wrap"><span id="footL"></span><span id="footR"></span></div></footer>' +
-    '<div class="editbar" id="editbar" hidden hidden><div class="editbar-in"><span class="state" id="editState"></span><div class="acts">' +
+    '<div class="editbar" id="editbar" hidden><div class="editbar-in"><span class="state" id="editState"></span><div class="acts">' +
       '<button class="btn ghost small" id="addProj" type="button">Add project</button><button class="btn ghost small" id="editProf" type="button">Edit profile</button>' +
       '<button class="btn ghost small" id="discard" type="button">Discard</button><button class="btn small" id="publishBtn" type="button">Publish changes</button></div></div></div>' +
     '<div class="toast" id="toast" role="status" hidden></div>' +
@@ -372,6 +381,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
       '<div class="row2"><div class="field"><label for="pf-status">Status</label><select id="pf-status"><option>Completed</option><option>In progress</option><option>Mock project</option></select></div><div></div></div>' +
       '<div class="row2"><div class="field"><label for="pf-repo">Repository link</label><input id="pf-repo" type="url" placeholder="https://github.com/..."></div>' +
       '<div class="field"><label for="pf-live">Live demo link</label><input id="pf-live" type="url" placeholder="https://..."></div></div>' +
+      '<div class="field"><label for="pf-image">Project picture</label><input id="pf-image" type="file" accept="image/*"><span class="hint">Optional. Upload a JPG, PNG or WebP image.</span></div>' +
       '<p class="err" id="pf-err" role="alert"></p><div class="form-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save project</button></div></form></dialog>' +
     '<dialog id="profDlg" aria-labelledby="prHead"><form class="dlg" id="pr" novalidate>' +
       '<div class="dlg-top"><h2 id="prHead">Edit profile</h2><button class="btn ghost small" type="button" data-close>Close</button></div>' +
@@ -384,7 +394,8 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
       '<div class="field"><label for="pr-email">Email address</label><input id="pr-email" type="email" placeholder="you@example.com"></div>' +
       '<div class="field"><label for="pr-stack">Tech stack</label><textarea id="pr-stack" rows="3"></textarea><span class="hint">One group per line, like: Database: MySQL, PostgreSQL</span></div>' +
       '<div class="row2"><div class="field"><label for="pr-learning">Currently learning</label><textarea id="pr-learning" rows="4"></textarea><span class="hint">One per line.</span></div><div class="field"><label for="pr-goals">Goals</label><textarea id="pr-goals" rows="4"></textarea><span class="hint">One per line.</span></div></div>' +
-      '<p class="err" id="pr-err" role="alert"></p><div class="form-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save profile</button></div></form></dialog>';
+      '<p class="err" id="pr-err" role="alert"></p><div class="form-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save profile</button></div></form></dialog>' +
+    '<dialog id="adminDlg"><form class="dlg" id="adminForm"><div class="dlg-top"><h2>Admin login</h2><button class="btn ghost small" type="button" data-close>Close</button></div><div class="field"><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="username" required></div><div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" required></div><p class="err" id="adminErr" role="alert"></p><div class="form-actions"><button class="btn" type="submit">Sign in</button></div></form></dialog>';
 
   /* ---------- small UI utilities ---------- */
   var toastTimer;
@@ -448,7 +459,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     }
     return '<svg viewBox="0 0 ' + (cols * S) + ' ' + (rows * S) + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="kbg" width="' + (cols * S) + '" height="' + (rows * S) + '"/>' + p + '</svg>';
   }
-  function coverEl(seed) { var d = h('span', { class: 'cover-art' }); d.innerHTML = coverSVG(seed); return d; }
+  function coverEl(seed, image) { var d = h('span', { class: 'cover-art' }); if (image && /^https:\/\//i.test(image)) d.append(h('img', { src: image, alt: '', loading: 'lazy', style: 'width:100%;height:100%;object-fit:cover;position:absolute;inset:0' })); else d.innerHTML = coverSVG(seed); return d; }
   function goIcon() {
     var s = h('span', { class: 'go', 'aria-hidden': 'true' });
     s.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
@@ -466,7 +477,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 
   function renderHero() {
     var p = P();
-    var av = $('#avatar'), mk = $('.mark'), hasPhoto = !!p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.photo);
+    var av = $('#avatar'), mk = $('.mark'), hasPhoto = !!p.photo && (/^data:image\/(jpeg|png|webp);base64,/.test(p.photo) || /^https:\/\//i.test(p.photo));
     var ini = (p.name || '?').trim().charAt(0).toUpperCase();
     av.replaceChildren(); mk.replaceChildren();
     if (hasPhoto) {
@@ -580,7 +591,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
       var span = spans[i], big = span >= 6;
       box.append(h('article', { class: 'tile', 'data-span': String(span), style: '--span:' + span },
         h('button', { type: 'button', class: 'cover', 'aria-label': 'Open details for ' + p.title, onclick: function () { openProject(p.id); } },
-          coverEl(p.title + p.id), h('span', { class: 'scrim', 'aria-hidden': 'true' }), goIcon(),
+          coverEl(p.title + p.id, p.image), h('span', { class: 'scrim', 'aria-hidden': 'true' }), goIcon(),
           big ? h('span', { class: 'ov-title', 'aria-hidden': 'true' }, p.title) : null),
         h('div', { class: 'cap' },
           h('div', null, h('h3', null, p.title), statusLine(p.status)),
@@ -655,7 +666,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     body.append(
       h('div', { class: 'dlg-top' }, h('div', null, statusLine(p.status), h('h2', { id: 'pvTitle' }, p.title)),
         h('button', { type: 'button', class: 'btn ghost small', onclick: function () { hide($('#projView')); } }, 'Close')),
-      h('div', { class: 'cover dlg-cover' }, coverEl(p.title + p.id), h('span', { class: 'scrim', 'aria-hidden': 'true' })),
+      h('div', { class: 'cover dlg-cover' }, coverEl(p.title + p.id, p.image), h('span', { class: 'scrim', 'aria-hidden': 'true' })),
       p.summary ? h('p', { class: 'lead' }, p.summary) : null,
       p.details.split(/\n\s*\n/).filter(Boolean).map(function (para) { return h('p', null, para); }),
       p.highlights.length ? [h('h4', null, 'What it does'), h('ul', { class: 'plain' }, p.highlights.map(function (x) { return h('li', null, x); }))] : null,
@@ -678,10 +689,11 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     $('#pf-status').value = p ? p.status : 'In progress';
     $('#pf-repo').value = p ? p.repo : '';
     $('#pf-live').value = p ? p.live : '';
+    $('#pf-image').value = '';
     $('#pf-err').textContent = '';
     show($('#projFormDlg'));
   }
-  $('#pf').addEventListener('submit', function (e) {
+  $('#pf').addEventListener('submit', async function (e) {
     e.preventDefault();
     var err = $('#pf-err');
     var title = $('#pf-title').value.trim(), repo = $('#pf-repo').value.trim(), live = $('#pf-live').value.trim();
@@ -690,8 +702,9 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     var obj = {
       title: title, summary: $('#pf-summary').value.trim(), details: $('#pf-details').value.trim(),
       highlights: lines($('#pf-highlights').value), tech: list($('#pf-tech').value), tags: list($('#pf-tags').value),
-      status: $('#pf-status').value, repo: repo, live: live
+      status: $('#pf-status').value, repo: repo, live: live, image: editingId ? ((state.projects.find(function(x){return x.id===editingId;})||{}).image || '') : ''
     };
+    try { var imageFile = $('#pf-image').files[0]; if (imageFile) obj.image = await uploadToStorage(imageFile); } catch (uploadErr) { err.textContent = uploadErr.message || 'Image upload failed.'; return; }
     if (editingId) {
       state.projects = state.projects.map(function (p) { return p.id === editingId ? Object.assign({}, p, obj) : p; });
     } else {
@@ -738,19 +751,19 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   });
 
   /* ---------- profile photo: cropped square, resized, stored inside the page ---------- */
-  function loadPhoto(file) {
+  async function uploadToStorage(file) {
+    if (!file || !/^image\//.test(file.type)) throw new Error('Choose an image file.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('Please choose an image smaller than 8 MB.');
+    var ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    var path = Date.now() + '-' + uid() + '.' + ext;
+    var result = await db.storage.from('portfolio-images').upload(path, file, { upsert: false, contentType: file.type });
+    if (result.error) throw result.error;
+    return db.storage.from('portfolio-images').getPublicUrl(path).data.publicUrl;
+  }
+  async function loadPhoto(file) {
     if (!file || !/^image\//.test(file.type)) { toast('Choose an image file (JPG or PNG).'); return; }
-    var url = URL.createObjectURL(file), img = new Image();
-    img.onload = function () {
-      var s = Math.min(img.width, img.height), c = document.createElement('canvas');
-      c.width = c.height = 900;
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 900, 900);
-      URL.revokeObjectURL(url);
-      try { P().photo = c.toDataURL('image/jpeg', 0.82); } catch (e) { toast('Could not read that image. Try a JPG or PNG.'); return; }
-      markDirty(); renderHero(); toast('Photo added. Publish to make it live.');
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); toast('Could not read that image. Try a JPG or PNG.'); };
-    img.src = url;
+    try { P().photo = await uploadToStorage(file); markDirty(); renderHero(); toast('Photo uploaded. Publish changes to make it live.'); }
+    catch (e) { toast(e.message || 'Could not upload that image.'); }
   }
   $('#photoBtn').addEventListener('click', function () { $('#photoIn').click(); });
   $('#photoIn').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) loadPhoto(f); });
@@ -764,20 +777,37 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + '</style></head><body>' +
       shell + '<div id="app"></div><script type="application/json" id="state">' + json + '<\/script><script id="rh-main">' + $('#rh-main').textContent + '<\/script></body></html>';
   }
-  function publish() {
-    if (!artifactApi) { toast('Publishing is not available in this view.'); return; }
+  async function publish() {
+    if (!canEdit || !adminSession || adminSession.user.id !== ADMIN_UID) { toast('Please sign in as the site administrator.'); return; }
     var btn = $('#publishBtn'); btn.disabled = true; btn.textContent = 'Publishing…';
-    artifactApi.publish(buildDoc()).then(function () {
-      toast('Published. Reloading the page…');
-    }, function (e) {
-      btn.textContent = 'Publish changes'; btn.disabled = !dirty;
-      var c = e && e.code;
-      if (c === 'conflict') toast('A newer version was published, so this page is reloading.');
-      else if (c === 'not_writer' || c === 'not_granted') toast('Only the owner can publish changes. This view is read-only.');
-      else if (c === 'rate_limited') toast('Publishing too fast. Wait a moment and try again.');
-      else if (c === 'too_large') toast('The page is too large to publish. Try a smaller photo.');
-      else toast('Could not publish. Try again in a moment.');
-    });
+    try {
+      var result = await db.from('site_content').upsert({ id: 1, content: state, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+      if (result.error) throw result.error;
+      snapshot = JSON.stringify(state); dirty = 0; renderEditbar();
+      toast('Published! Your public portfolio is now updated.');
+    } catch (e) { toast('Could not publish: ' + (e.message || 'Please check your Supabase policies.')); }
+    finally { btn.textContent = 'Publish changes'; btn.disabled = !dirty; }
+  }
+
+  async function fetchPublishedContent() {
+    try {
+      var result = await db.from('site_content').select('content').eq('id', 1).maybeSingle();
+      if (result.error) throw result.error;
+      var remote = result.data && result.data.content;
+      if (remote && remote.profile && (remote.projects || []).length + (remote.stack || []).length > 0) {
+        state = normalize(Object.assign({}, initialState, remote, { profile: Object.assign({}, initialState.profile, remote.profile), projects: remote.projects && remote.projects.length ? remote.projects : initialState.projects, stack: remote.stack && remote.stack.length ? remote.stack : initialState.stack }));
+      }
+    } catch (e) { console.warn('Supabase content could not be loaded:', e.message); }
+    snapshot = JSON.stringify(state); renderAll();
+  }
+
+  async function restoreAdminSession() {
+    try {
+      var result = await db.auth.getSession();
+      var session = result.data && result.data.session;
+      if (session && session.user && session.user.id === ADMIN_UID) { adminSession = session; adminUI(true); }
+      else if (session) await db.auth.signOut();
+    } catch (e) { console.warn('Admin session check failed:', e.message); }
   }
 
   /* ---------- terminal ---------- */
@@ -833,7 +863,9 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   });
   $('#q').addEventListener('input', function (e) { filters.q = e.target.value; renderProjects(); });
   $('#themeBtn').addEventListener('click', toggleTheme);
-  $('#editBtn').addEventListener('click', function () { editing = !editing; renderEditbar(); });
+  $('#editBtn').addEventListener('click', function () { if (!canEdit) return; editing = !editing; renderEditbar(); });
+  $('#adminBtn').addEventListener('click', async function () { if (canEdit) { await db.auth.signOut(); adminSession = null; adminUI(false); toast('Signed out. The portfolio is view-only.'); } else { $('#adminErr').textContent = ''; $('#adminDlg').showModal(); } });
+  $('#adminForm').addEventListener('submit', async function (e) { e.preventDefault(); $('#adminErr').textContent = 'Signing in…'; var r = await db.auth.signInWithPassword({ email: $('#adminEmail').value.trim(), password: $('#adminPassword').value }); if (r.error) { $('#adminErr').textContent = r.error.message; return; } if (!r.data.user || r.data.user.id !== ADMIN_UID) { await db.auth.signOut(); $('#adminErr').textContent = 'This account is not authorized to edit this portfolio.'; return; } adminSession = r.data.session; adminUI(true); $('#adminPassword').value = ''; $('#adminDlg').close(); toast('Admin mode enabled. You can now edit the portfolio.'); });
   $('#addProj').addEventListener('click', function () { openProjForm(null); });
   $('#editProf').addEventListener('click', openProfForm);
   $('#publishBtn').addEventListener('click', publish);
@@ -866,14 +898,8 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   tl('type help to see every command', 'dim'); termOut.scrollTop = 0;
   setInterval(tickClock, 20000);
 
-  /* Admin sign-in is handled by admin.html. The public page stays read-only.
-     Content management and secure persistence are provided by the Supabase-backed admin dashboard. */
-  (function () {
-    $('#editBtn').hidden = true;
-    $('#photoBtn').hidden = true;
-    $('#photoDel').hidden = true;
-    $$('.only-edit').forEach(function (el) { el.hidden = true; });
-  })();
+  /* Supabase authentication controls the private editing interface. */
+  (async function () { await fetchPublishedContent(); await restoreAdminSession(); })();
 })();
 </script>
 
