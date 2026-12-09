@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rainhart · Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#0d0e11;--panel:#15171c;--line:#30343e;--ink:#f3f4f7;--muted:#9aa0ad;--accent:#8895ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+main{max-width:960px;margin:48px auto;padding:0 18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;margin:16px 0}
+h1,h2{margin-top:0}label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}
+input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;color:var(--ink);font:inherit}
+textarea{min-height:100px}button,.btn{border:0;border-radius:999px;background:var(--accent);color:#0d0e11;font-weight:700;padding:11px 18px;cursor:pointer;margin:8px 8px 0 0}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.item{border-top:1px solid var(--line);padding:14px 0}
+small,.muted{color:var(--muted)}#app[hidden],#login[hidden]{display:none}
+@media(max-width:650px){.row{grid-template-columns:1fr}main{margin:20px auto}}
+</style></head><body><main>
+<h1>Rainhart <span class="muted">/ Admin</span></h1>
+<p class="muted">Manage your portfolio content. Only the account authorized in your database policies can make changes.</p>
+<section id="login" class="card"><h2>Admin sign in</h2>
+<label>Email</label><input id="email" type="email" autocomplete="username">
+<label>Password</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">Sign in</button><p id="loginMsg" class="muted"></p></section>
+<section id="app" hidden>
+<div class="card"><button class="secondary" id="logout">Sign out</button><a href="./" style="color:var(--accent);margin-left:12px">View public portfolio ↗</a></div>
+<div class="card"><h2>Profile</h2>
+<div class="row"><div><label>Name</label><input id="name"></div><div><label>Role</label><input id="role"></div></div>
+<label>Short bio</label><textarea id="bio"></textarea>
+<label>School</label><input id="school">
+<label>Motto</label><input id="motto">
+<label>Profile photo</label><input id="photo" type="file" accept="image/*">
+<button id="saveProfile">Save profile</button><p class="muted" id="profileMsg"></p></div>
+<div class="card"><h2>Skills / Tech stack</h2><label>One skill per line</label><textarea id="skills" placeholder="PHP&#10;Java&#10;Python&#10;JavaScript&#10;HTML5&#10;CSS3&#10;MySQL"></textarea><button id="saveSkills">Save skills</button></div>
+<div class="card"><h2>Projects</h2><input id="projectId" type="hidden">
+<label>Project title</label><input id="title">
+<label>Short description</label><textarea id="summary"></textarea>
+<label>Details</label><textarea id="details"></textarea>
+<div class="row"><div><label>Technologies (comma-separated)</label><input id="tech"></div><div><label>GitHub URL</label><input id="repo" type="url"></div></div>
+<label>Live demo URL</label><input id="live" type="url">
+<label>Project image</label><input id="projectImage" type="file" accept="image/*">
+<button id="saveProject">Save project</button><button class="secondary" id="clearProject">Clear form</button>
+<div id="projects"></div></div>
+<p id="status" class="muted"></p></section>
+</main>
+<script>
+/* Paste your Supabase Project URL and anon/public key here. Never use service_role key. */
+const SUPABASE_URL = "https://slqjoiavnhwwjdugsgrc.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_p5CRRZrJsS8ghkxRZywE7w_C4Lz0cAI";
+const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+let content = null;
+const msg = (id, text) => $(id).textContent = text;
+function showApp(on){$("login").hidden=on;$("app").hidden=!on;}
+async function load(){
+  const {data,error}=await client.from("site_content").select("content").eq("id",1).single();
+  if(error) throw error; content=data.content||{};
+  const p=content.profile||{};
+  $("name").value=p.name||"Rainhart";$("role").value=p.role||"Computer Science Student";
+  $("bio").value=p.bio||"";$("school").value=p.school||"";$("motto").value=p.motto||"";
+  $("skills").value=(content.stack||[]).flatMap(g=>g.items||[]).join("\n");
+  renderProjects();
+}
+async function save(){const {error}=await client.from("site_content").update({content,updated_at:new Date().toISOString()}).eq("id",1);if(error)throw error;msg("status","Saved successfully. Refresh your public portfolio to see updates.");}
+async function upload(file){
+  if(!file)return ""; const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");
+  const path=Date.now()+"-"+crypto.randomUUID()+"."+ext;
+  const {error}=await client.storage.from("portfolio-images").upload(path,file,{upsert:false});
+  if(error)throw error;return client.storage.from("portfolio-images").getPublicUrl(path).data.publicUrl;
+}
+function renderProjects(){
+  $("projects").querySelectorAll(".item").forEach(n=>n.remove());
+  (content.projects||[]).forEach(p=>{
+    const div=document.createElement("div");div.className="item";
+    const title=document.createElement("strong");title.textContent=p.title||"Untitled";
+    const desc=document.createElement("p");desc.textContent=p.summary||"";
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";
+    edit.onclick=()=>{ $("projectId").value=p.id;$("title").value=p.title||"";$("summary").value=p.summary||"";$("details").value=p.details||"";$("tech").value=(p.tech||[]).join(", ");$("repo").value=p.repo||"";$("live").value=p.live||"";window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});};
+    const del=document.createElement("button");del.className="secondary";del.textContent="Delete";
+    del.onclick=async()=>{if(!confirm("Delete this project?"))return;content.projects=content.projects.filter(x=>x.id!==p.id);try{await save();renderProjects()}catch(e){alert(e.message)}};
+    div.append(title,desc,edit,del);$("projects").append(div);
+  });
+}
+$("loginBtn").onclick=async()=>{msg("loginMsg","Signing in…");const {error}=await client.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){msg("loginMsg",error.message);return;}try{await load();showApp(true)}catch(e){msg("loginMsg",e.message)}};
+$("logout").onclick=async()=>{await client.auth.signOut();showApp(false)};
+$("saveProfile").onclick=async()=>{try{content.profile=content.profile||{};Object.assign(content.profile,{name:$("name").value.trim(),role:$("role").value.trim(),bio:$("bio").value.trim(),school:$("school").value.trim(),motto:$("motto").value.trim()});const url=await upload($("photo").files[0]);if(url)content.profile.photo=url;await save();msg("profileMsg","Profile saved.");}catch(e){msg("profileMsg",e.message)}};
+$("saveSkills").onclick=async()=>{try{content.stack=[{group:"Skills & Technologies",items:$("skills").value.split(/\n|,/).map(x=>x.trim()).filter(Boolean)}];await save()}catch(e){msg("status",e.message)}};
+$("clearProject").onclick=()=>{["projectId","title","summary","details","tech","repo","live"].forEach(id=>$(id).value="");$("projectImage").value=""};
+$("saveProject").onclick=async()=>{try{const id=$("projectId").value||("p-"+crypto.randomUUID());const old=(content.projects||[]).find(p=>p.id===id)||{};const image=await upload($("projectImage").files[0]);const p={...old,id,title:$("title").value.trim(),summary:$("summary").value.trim(),details:$("details").value.trim(),tech:$("tech").value.split(",").map(x=>x.trim()).filter(Boolean),repo:$("repo").value.trim(),live:$("live").value.trim(),image:image||old.image||"",status:old.status||"Project"};if(!p.title)throw new Error("Enter a project title.");content.projects=content.projects||[];const i=content.projects.findIndex(x=>x.id===id);if(i>=0)content.projects[i]=p;else content.projects.unshift(p);await save();renderProjects();$("clearProject").click();}catch(e){msg("status",e.message)}};
+(async()=>{const {data:{session}}=await client.auth.getSession();if(session){try{await load();showApp(true)}catch(e){msg("loginMsg",e.message)}}})();
+</script></body></html>

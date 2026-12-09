@@ -245,8 +245,6 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
 body.editing{padding-bottom:96px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;max-width:calc(100vw - 32px)}
 body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
-/* Public GitHub Pages build: hide all owner-only editing controls. */
-#editBtn, #editbar, .photo-tools, .only-edit { display: none !important; }
 </style>
 </head>
 <body>
@@ -325,7 +323,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
       '<a class="mark-link" href="#home" data-go="home" aria-label="Back to the top"><span class="mark" aria-hidden="true"></span></a>' +
       '<div class="plinks" id="nav"><a href="#home" data-go="home">Home</a><a href="#about" data-go="about">About</a><a href="#projects" data-go="projects">Projects</a><a href="#stack" data-go="stack">Stack</a><a href="#roadmap" data-go="roadmap">Roadmap</a><a href="#connect" data-go="connect">Connect</a></div>' +
       '<span class="sep" aria-hidden="true"></span>' +
-      '<button class="pbtn" id="editBtn" type="button" hidden>Edit</button>' +
+      '' +
       '<button class="pbtn icon" id="themeBtn" type="button" aria-label="Switch between light and dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>' +
     '</nav></header>' +
     '<main id="content">' +
@@ -337,7 +335,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
         '<div class="hero-links" id="heroLinks"></div>' +
       '</div>' +
       '<div class="portrait" id="portrait"><div class="ph" id="avatar"></div>' +
-        '<div class="photo-tools"><button class="btn ghost small" id="photoBtn" type="button">Upload photo</button><button class="btn ghost small" id="photoDel" type="button">Remove photo</button></div>' +
+        '<div class="photo-tools"></div>' +
         '<div class="pmeta"><span class="tag" id="pRole"></span><span id="pSchool"></span><span class="clock" id="pClock"></span></div>' +
       '</div>' +
       '<input id="photoIn" type="file" accept="image/*" hidden>' +
@@ -358,7 +356,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     '<section id="connect" class="sec wrap" aria-labelledby="connH"><div class="sec-head"><span class="label">Connect</span><h2 id="connH">Let\'s connect</h2><p>I\'m always interested in learning, collaborating, and exploring new ideas in technology.</p></div><p class="motto" id="motto"></p><div class="contacts" id="contacts"></div></section>' +
     '</main>' +
     '<footer><div class="foot wrap"><span id="footL"></span><span id="footR"></span></div></footer>' +
-    '<div class="editbar" id="editbar" hidden><div class="editbar-in"><span class="state" id="editState"></span><div class="acts">' +
+    '<div class="editbar" id="editbar" hidden hidden><div class="editbar-in"><span class="state" id="editState"></span><div class="acts">' +
       '<button class="btn ghost small" id="addProj" type="button">Add project</button><button class="btn ghost small" id="editProf" type="button">Edit profile</button>' +
       '<button class="btn ghost small" id="discard" type="button">Discard</button><button class="btn small" id="publishBtn" type="button">Publish changes</button></div></div></div>' +
     '<div class="toast" id="toast" role="status" hidden></div>' +
@@ -636,9 +634,13 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   }
 
   function renderEditbar() {
-    /* Editing controls are intentionally unavailable in the public build. */
-    editing = false;
-    document.body.classList.remove('editing');
+    $('#editbar').hidden = !editing;
+    document.body.classList.toggle('editing', editing);
+    $('#editBtn').textContent = editing ? 'Done' : 'Edit';
+    $('#editBtn').classList.toggle('active', editing);
+    $('#editState').textContent = dirty ? dirty + ' unsaved ' + (dirty === 1 ? 'change' : 'changes') : 'No unsaved changes';
+    $('#publishBtn').disabled = !dirty;
+    $('#discard').disabled = !dirty;
   }
   function markDirty() { dirty++; renderEditbar(); }
   function renderAll() { renderHero(); renderStack(); renderProjects(); renderRoadmap(); renderConnect(); renderEditbar(); }
@@ -864,11 +866,14 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   tl('type help to see every command', 'dim'); termOut.scrollTop = 0;
   setInterval(tickClock, 20000);
 
-  /* Public GitHub Pages build: no owner editor or publishing integration. */
-  canEdit = false;
-  editing = false;
-  artifactApi = null;
-  renderEditbar();
+  /* Admin sign-in is handled by admin.html. The public page stays read-only.
+     Content management and secure persistence are provided by the Supabase-backed admin dashboard. */
+  (function () {
+    $('#editBtn').hidden = true;
+    $('#photoBtn').hidden = true;
+    $('#photoDel').hidden = true;
+    $$('.only-edit').forEach(function (el) { el.hidden = true; });
+  })();
 })();
 </script>
 
