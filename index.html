@@ -864,7 +864,8 @@ body{isolation:isolate}
     var links = [];
     if (p.repo && isHttps(p.repo)) links.push(h('a', { class: 'btn', href: p.repo, target: '_blank', rel: 'noopener noreferrer' }, 'View source'));
     if (p.live && isHttps(p.live)) links.push(h('a', { class: 'btn ghost', href: p.live, target: '_blank', rel: 'noopener noreferrer' }, 'Open live demo'));
-    body.append(
+    /* h() flattens lists and skips empty values; the browser's own append() would print them as text */
+    var parts = h('div', null,
       h('div', { class: 'dlg-top' }, h('div', null, statusLine(p.status), h('h2', { id: 'pvTitle' }, p.title)),
         h('button', { type: 'button', class: 'btn ghost small', onclick: function () { hide($('#projView')); } }, 'Close')),
       h('div', { class: 'cover dlg-cover' }, coverEl(p.title + p.id, p.image), h('span', { class: 'scrim', 'aria-hidden': 'true' })),
@@ -873,6 +874,7 @@ body{isolation:isolate}
       p.highlights.length ? [h('h4', null, 'What it does'), h('ul', { class: 'plain' }, p.highlights.map(function (x) { return h('li', null, x); }))] : null,
       (p.tech.length || p.tags.length) ? [h('h4', null, 'Built with'), h('ul', { class: 'chips' }, p.tech.map(function (t) { return h('li', null, h('span', { class: 'chip' }, t)); }), p.tags.map(function (t) { return h('li', null, h('span', { class: 'chip dash' }, t)); }))] : null,
       links.length ? h('div', { class: 'dlg-links' }, links) : null);
+    while (parts.firstChild) body.append(parts.firstChild);
     show($('#projView'));
   }
 
