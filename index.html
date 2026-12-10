@@ -330,7 +330,7 @@ body{isolation:isolate}
 
 /* 5 · Ambient objects: soft glowing shapes drifting behind the page */
 #rhAmbient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;contain:strict;--sx:0;--sy:0}
-.rh-obj{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);transform:translate3d(calc(var(--sx) * var(--depth,20) * 1px),calc(var(--sy) * var(--depth,20) * 1px),0);will-change:transform}
+.rh-obj{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);transform:translate3d(calc(var(--sx) * var(--depth,20) * 1px),calc(var(--sy) * var(--depth,20) * 1px - var(--sc,0) * var(--depth,20) * .0006px),0);will-change:transform}
 .rh-obj>i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 34%,transparent) 0,color-mix(in srgb,var(--c) 12%,transparent) 42%,transparent 70%);animation:rhDrift var(--dur,40s) ease-in-out var(--delay,0s) infinite alternate}
 .rh-obj.ring>i{background:none;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 34px color-mix(in srgb,var(--c) 30%,transparent),inset 0 0 24px color-mix(in srgb,var(--c) 20%,transparent)}
 @keyframes rhDrift{0%{transform:translate3d(calc(-3vw * var(--k,1)),-2vh,0) scale(.92) rotate(0)}50%{transform:translate3d(calc(4vw * var(--k,1)),5vh,0) scale(1.08) rotate(40deg)}100%{transform:translate3d(calc(-1vw * var(--k,1)),9vh,0) scale(.98) rotate(90deg)}}
@@ -341,9 +341,46 @@ body{isolation:isolate}
 .magnetic.magnetic:hover{transform:translate3d(var(--mag-x,0px),calc(var(--mag-y,0px) - 2px),0)}
 .term-chips button.magnetic{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s ease,color .2s ease}
 
-@media (hover:none),(max-width:700px){#rhLight{display:none}}
+/* 7 · Card spotlight: a soft inner glow that follows the pointer across a card */
+.tile,.panel,.contact{position:relative}
+.tile::before,.panel::before,.contact::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s ease;background:radial-gradient(440px circle at var(--spot-x,50%) var(--spot-y,50%),color-mix(in srgb,var(--accent) 15%,transparent),transparent 62%)}
+.tile.is-hot::before,.panel.is-hot::before,.contact.is-hot::before{opacity:1}
+
+/* 8 · Cursor ring: a trailing ring and dot that grow over links and buttons (the normal cursor stays) */
+#rhCursor,#rhDot{position:fixed;left:0;top:0;pointer-events:none;z-index:95;opacity:0;transition:opacity .3s ease}
+#rhCursor{width:38px;height:38px;margin:-19px 0 0 -19px}
+#rhCursor i{display:block;width:100%;height:100%;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 65%,transparent);transition:transform .35s cubic-bezier(.2,.8,.2,1),background-color .3s ease,border-color .3s ease}
+#rhDot{width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--accent)}
+#rhCursor.on,#rhDot.on{opacity:1}
+#rhCursor.is-link i{transform:scale(1.7);background:var(--accent-soft);border-color:var(--accent)}
+#rhCursor.is-down i{transform:scale(.8)}
+#rhCursor.is-link.is-down i{transform:scale(1.4)}
+#rhCursor.is-text,#rhDot.is-text{opacity:0}
+
+/* 9 · Hero artwork drifts against the pointer for depth */
+.hero-card .ph{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.hero-card.is-hot .ph{transform:scale(1.05) translate3d(calc(var(--px,0) * -18px),calc(var(--py,0) * -12px),0)}
+
+/* 10 · Press feedback on buttons */
+.btn:active,.pbtn:active,.plinks a:active,.chips .chip:active,.term-chips button:active{transform:scale(.96)}
+.magnetic.magnetic:active{transform:translate3d(var(--mag-x,0px),var(--mag-y,0px),0) scale(.96)}
+
+@media (prefers-reduced-motion:no-preference){
+  /* 11 · Terminal lines slide in as they are printed */
+  .tl{animation:rhLineIn .3s ease-out}
+  @keyframes rhLineIn{from{opacity:0;transform:translateX(-8px)}}
+  /* 12 · Dialogs and their backdrop ease in */
+  dialog[open]{animation:rhDialogIn .4s cubic-bezier(.16,1,.3,1)}
+  dialog[open]::backdrop{animation:rhFade .3s ease}
+  @keyframes rhDialogIn{from{opacity:0;transform:translateY(16px) scale(.97)}}
+  @keyframes rhFade{from{opacity:0}}
+  /* 13 · Light and dark themes cross-fade instead of snapping */
+  html.rh-theme-fade *{transition:background-color .5s ease,color .5s ease,border-color .5s ease,fill .5s ease,stroke .5s ease!important}
+}
+
+@media (hover:none),(max-width:700px){#rhLight,#rhCursor,#rhDot{display:none}}
 @media (max-width:700px){.rh-obj.ring{display:none}.rh-obj>i{opacity:.6}}
-@media (prefers-reduced-motion:reduce){#rhLight,#rhAmbient,.rh-ring,.rh-flash,.rh-spark{display:none!important}.motion-word{transition:none!important}.tile.rh-tilt,.panel.rh-tilt,.contact.rh-tilt,.hero-card.rh-tilt,.magnetic{transform:none!important}}
+@media (prefers-reduced-motion:reduce){#rhLight,#rhCursor,#rhDot,#rhAmbient,.rh-ring,.rh-flash,.rh-spark{display:none!important}.motion-word{transition:none!important}.tile.rh-tilt,.panel.rh-tilt,.contact.rh-tilt,.hero-card.rh-tilt,.magnetic,.hero-card .ph{transform:none!important}}
 
 </style>
 </head>
@@ -1118,12 +1155,26 @@ body{isolation:isolate}
       burst(e.clientX, e.clientY);
     });
 
+    var scrollBusy = false;
+    window.addEventListener('scroll', function () {
+      if (scrollBusy) return; scrollBusy = true;
+      requestAnimationFrame(function () { scrollBusy = false; amb.style.setProperty('--sc', String(Math.round(window.scrollY))); });
+    }, { passive: true });
+    var fadeTimer;
+    new MutationObserver(function () {
+      root.classList.add('rh-theme-fade'); clearTimeout(fadeTimer);
+      fadeTimer = setTimeout(function () { root.classList.remove('rh-theme-fade'); }, 700);
+    }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
     if (!fine) return;
 
     /* 1 · cursor light, 2 · tilting cards, 5 · parallax for ambient objects, 6 · magnetic controls.
        One animation frame loop does all pointer work, and it sleeps when nothing is moving. */
     var light = h('div', { id: 'rhLight', 'aria-hidden': 'true' });
     body.append(light);
+    var ring = h('div', { id: 'rhCursor', 'aria-hidden': 'true' }, h('i')), dot = h('div', { id: 'rhDot', 'aria-hidden': 'true' });
+    body.append(ring, dot);
+    var cx = 0, cy = 0;
     var mx = -9999, my = -9999, lx = 0, ly = 0, sx = 0, sy = 0, inside = false, dirty = false, running = false, active = null;
 
     function schedule() { if (!running) { running = true; requestAnimationFrame(tick); } }
@@ -1143,6 +1194,9 @@ body{isolation:isolate}
       var open = document.querySelector('dialog[open]');
       var el = open ? null : document.elementFromPoint(mx, my);
       var card = el && el.closest ? el.closest(CARD) : null;
+      var hit = el && el.closest ? el.closest('a,button,[role="button"],summary,label,select,input[type="file"],input[type="checkbox"],input[type="radio"]') : null;
+      var typing = el && el.closest ? el.closest('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),textarea') : null;
+      ring.classList.toggle('is-link', !!hit); ring.classList.toggle('is-text', !!typing); dot.classList.toggle('is-text', !!typing);
       if (!card && active && !open) { /* keep the lifted card while the pointer is in the strip it just vacated */
         var ar = active.getBoundingClientRect();
         if (mx >= ar.left && mx <= ar.right && my >= ar.top - 4 && my <= ar.bottom + 10) card = active;
@@ -1163,6 +1217,7 @@ body{isolation:isolate}
       card.style.setProperty('--lift', c.lift + 'px');
       card.style.setProperty('--persp', Math.round(Math.max(1000, r.width * 1.6)) + 'px'); /* wide cards need a longer lens or the edges skew too much */
       card.style.setProperty('--px', nx.toFixed(3)); card.style.setProperty('--py', ny.toFixed(3));
+      card.style.setProperty('--spot-x', Math.round(mx - r.left) + 'px'); card.style.setProperty('--spot-y', Math.round(my - r.top) + 'px');
     }
     function magnet() {
       var list = document.querySelectorAll(MAG), open = document.querySelector('dialog[open]'), jobs = [], i;
@@ -1199,25 +1254,30 @@ body{isolation:isolate}
       if (inside) {
         lx += dx * k1; ly += dy * k1;
         light.style.transform = 'translate3d(' + lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px,0)';
+        cx += (mx - cx) * k1 * 1.1; cy += (my - cy) * k1 * 1.1;
+        ring.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)';
+        dot.style.transform = 'translate3d(' + mx + 'px,' + my + 'px,0)';
         sx += (tx - sx) * k2; sy += (ty - sy) * k2;
         amb.style.setProperty('--sx', sx.toFixed(4)); amb.style.setProperty('--sy', sy.toFixed(4));
-        more = Math.abs(dx) > .4 || Math.abs(dy) > .4 || Math.abs(tx - sx) > .001 || Math.abs(ty - sy) > .001;
+        more = Math.abs(dx) > .4 || Math.abs(dy) > .4 || Math.abs(mx - cx) > .4 || Math.abs(my - cy) > .4 || Math.abs(tx - sx) > .001 || Math.abs(ty - sy) > .001;
       }
       if (dirty) { dirty = false; tilt(); magnet(); }
       if (more) schedule(); else lastTs = 0;
     }
     function leave() {
       inside = false; mx = my = -9999; dirty = true;
-      light.classList.remove('on');
+      light.classList.remove('on'); ring.classList.remove('on'); dot.classList.remove('on');
       schedule();
     }
     document.addEventListener('pointermove', function (e) {
       if (e.pointerType === 'touch') return;
       mx = e.clientX; my = e.clientY; dirty = true;
-      if (!inside) { inside = true; lx = mx; ly = my; light.classList.add('on'); }
+      if (!inside) { inside = true; lx = cx = mx; ly = cy = my; light.classList.add('on'); ring.classList.add('on'); dot.classList.add('on'); }
       schedule();
     }, { passive: true });
     document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) leave(); });
+    document.addEventListener('pointerdown', function () { ring.classList.add('is-down'); });
+    document.addEventListener('pointerup', function () { ring.classList.remove('is-down'); });
     window.addEventListener('blur', leave);
     window.addEventListener('scroll', function () { if (inside) { dirty = true; schedule(); } }, { passive: true });
     window.addEventListener('resize', function () { if (inside) { dirty = true; schedule(); } }, { passive: true });
