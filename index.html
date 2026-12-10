@@ -246,6 +246,28 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
 body.editing{padding-bottom:96px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;max-width:calc(100vw - 32px)}
 body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+
+
+/* Premium scroll reveals: subtle, quick, and disabled for reduced-motion users. */
+@media (prefers-reduced-motion: no-preference){
+  .scroll-reveal{opacity:0;transform:translate3d(0,28px,0) scale(.99);filter:blur(3px);transition:opacity .75s cubic-bezier(.2,.7,.2,1),transform .75s cubic-bezier(.2,.7,.2,1),filter .75s ease;transition-delay:var(--reveal-delay,0ms);will-change:opacity,transform,filter}
+  .scroll-reveal.revealed{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0);will-change:auto}
+  .hero-card .hero-text.scroll-reveal{transform:translate3d(-24px,0,0)}
+  .hero-card .hero-text.scroll-reveal.revealed{transform:translate3d(0,0,0)}
+  .hero-card .portrait.scroll-reveal{transform:translate3d(24px,0,0)}
+  .hero-card .portrait.scroll-reveal.revealed{transform:translate3d(0,0,0)}
+  .tile{transition:transform .35s cubic-bezier(.2,.7,.2,1),border-color .35s ease,box-shadow .35s ease}
+  .tile:hover{transform:translateY(-7px);box-shadow:0 24px 55px -30px var(--glow)}
+  .panel,.contact{transition:transform .3s ease,border-color .3s ease,box-shadow .3s ease}
+  .panel:hover,.contact:hover{transform:translateY(-4px);border-color:var(--line-strong);box-shadow:0 18px 40px -30px var(--glow)}
+  .chips .chip{transition:transform .22s ease,background .22s ease,border-color .22s ease}
+  .chips .chip:hover{transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto!important}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
 </style>
 </head>
 <body>
@@ -339,7 +361,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     '<section id="home" class="hero-sec wrap" aria-labelledby="hName"><div class="hero-card">' +
       '<div class="hero-text">' +
         '<p class="script i-am">I am</p><h1 id="hName"></h1>' +
-        '<p class="script lede">three things about me:</p>' +
+        '<p class="script lede">And here are three things about me:</p>' +
         '<ol class="three" id="three"></ol>' +
         '<div class="hero-links" id="heroLinks"></div>' +
       '</div>' +
@@ -544,6 +566,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
         }))));
     });
     if (!state.stack.length) box.append(h('p', { class: 'note' }, 'No technologies listed yet.'));
+    initScrollReveals();
   }
 
   function layout(n) {
@@ -579,7 +602,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     }
     if (!state.projects.length) {
       box.append(h('div', { class: 'empty' }, h('strong', null, 'No projects yet'), 'Projects added by the site owner will appear here.'));
-      return;
+      initScrollReveals(); return;
     }
     if (!shown.length) {
       box.append(h('div', { class: 'empty' }, h('strong', null, 'No matching projects'), 'Try a different search, or ',
@@ -603,6 +626,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
               h('button', { type: 'button', class: 'link-btn only-edit', onclick: function () { openProjForm(p); } }, 'Edit'),
               removeBtn(p))))));
     });
+    initScrollReveals();
   }
   function removeBtn(p) {
     var armed = false, timer;
@@ -644,6 +668,29 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     }
   }
 
+  /* ---------- scroll-triggered motion ---------- */
+  var scrollRevealObserver = null;
+  function initScrollReveals() {
+    if (!('IntersectionObserver' in window) || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (!scrollRevealObserver) {
+      scrollRevealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('revealed');
+          scrollRevealObserver.unobserve(entry.target);
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -48px 0px' });
+    }
+    var selector = '.hero-card,.hero-text,.portrait,.sec > *,#projGrid > *,#stackGroups > *,#learnList > li,#goalList > li,#contacts > *, .facts > div,.three > li,footer .foot';
+    var items = Array.from(document.querySelectorAll(selector));
+    items.forEach(function (el, i) {
+      if (el.classList.contains('scroll-reveal')) return;
+      el.classList.add('scroll-reveal');
+      el.style.setProperty('--reveal-delay', (Math.min(i % 6, 5) * 65) + 'ms');
+      scrollRevealObserver.observe(el);
+    });
+  }
+
   function renderEditbar() {
     $('#editbar').hidden = !editing;
     document.body.classList.toggle('editing', editing);
@@ -654,7 +701,7 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     $('#discard').disabled = !dirty;
   }
   function markDirty() { dirty++; renderEditbar(); }
-  function renderAll() { renderHero(); renderStack(); renderProjects(); renderRoadmap(); renderConnect(); renderEditbar(); }
+  function renderAll() { renderHero(); renderStack(); renderProjects(); renderRoadmap(); renderConnect(); renderEditbar(); initScrollReveals(); }
 
   /* ---------- project details ---------- */
   function openProject(id) {
