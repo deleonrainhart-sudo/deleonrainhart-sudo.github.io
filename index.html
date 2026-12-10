@@ -264,8 +264,8 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   .tile:hover::after{opacity:1;animation:tileSheen .9s ease}
   .plinks a,.pbtn,.btn{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,background-color .25s ease}
   .plinks a:hover,.pbtn:hover,.btn:hover{transform:translateY(-2px)}
-  .motto span{display:inline-block;transition:transform .35s cubic-bezier(.2,.8,.2,1),text-shadow .35s ease}
-  .motto:hover span{transform:translateY(-4px);text-shadow:0 8px 28px var(--glow)}
+  .motto > span:not(.motion-word){display:inline-block;transition:transform .35s cubic-bezier(.2,.8,.2,1),text-shadow .35s ease}
+  .motto:hover > span:not(.motion-word){transform:translateY(-4px);text-shadow:0 8px 28px var(--glow)}
   @keyframes titleGlow{0%{text-shadow:0 0 0 transparent}45%{text-shadow:0 0 28px var(--glow)}100%{text-shadow:0 0 0 transparent}}
   @keyframes heroGleam{0%,65%,100%{transform:translateX(-70%) rotate(8deg)}82%{transform:translateX(70%) rotate(8deg)}}
   @keyframes tileSheen{to{transform:translateX(70%)}}
@@ -291,30 +291,59 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 
 
 
-/* Interactive motion upgrade: cursor field, tactile tilt, word movement and click bursts. */
-#motionAura{position:fixed;left:0;top:0;width:360px;height:360px;border-radius:50%;pointer-events:none;z-index:0;opacity:.20;background:radial-gradient(circle, color-mix(in srgb,var(--accent) 22%,transparent), transparent 68%);transform:translate3d(-50%,-50%,0);mix-blend-mode:screen;will-change:transform}
-#motionDust{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;contain:strict}
-.motion-orb{position:absolute;width:clamp(100px,18vw,260px);aspect-ratio:1;border-radius:50%;filter:blur(44px);opacity:.075;background:var(--accent);animation:orbDrift 18s ease-in-out infinite alternate}
-.motion-orb:nth-child(2){width:clamp(80px,14vw,210px);background:var(--accent2);animation-duration:23s;animation-delay:-7s}
-.motion-orb:nth-child(3){width:clamp(70px,12vw,180px);animation-duration:27s;animation-delay:-13s}
+/* Shared easing and hover depth kept from the earlier interactive pass. */
+body{isolation:isolate}
+.hero-card,.tile,.panel,.contact,.sec-head h2,.about-text{transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+.hero-card{overflow:hidden}
+.hero-card:after{mix-blend-mode:screen}
+@media(hover:hover) and (pointer:fine){.tile:hover,.panel:hover,.contact:hover{box-shadow:0 28px 70px -34px var(--glow),0 0 0 1px var(--line-strong)}}
+
+/* Motion layer: cursor light, tilting cards, click particles, word typography, ambient objects, magnetic controls.
+   Additive only. Nothing here changes layout, colour or type. Pointer effects need a mouse; all of it is off for reduced motion. */
 #app{position:relative;z-index:1}
-@keyframes orbDrift{0%{transform:translate3d(-5vw,-2vh,0) scale(.85)}50%{transform:translate3d(5vw,5vh,0) scale(1.12)}100%{transform:translate3d(-2vw,10vh,0) scale(.95)}}
+
+/* 1 · Cursor light: a soft glow that trails the pointer */
+#rhLight{position:fixed;left:0;top:0;width:540px;height:540px;margin:-270px 0 0 -270px;border-radius:50%;pointer-events:none;z-index:2;opacity:0;transition:opacity .6s ease;mix-blend-mode:screen;will-change:transform,opacity;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 36%,transparent) 0,color-mix(in srgb,var(--accent) 15%,transparent) 36%,transparent 68%)}
+#rhLight.on{opacity:.55}
+:root[data-theme="light"] #rhLight{mix-blend-mode:normal}
+:root[data-theme="light"] #rhLight.on{opacity:.4}
+
+/* 2 · Tilting cards: the transform only exists once a card has been hovered, so the resting layout is untouched */
+.tile.rh-tilt,.panel.rh-tilt,.contact.rh-tilt,.hero-card.rh-tilt{transform:perspective(var(--persp,1000px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translate3d(0,var(--lift,0px),0);transition:transform var(--tdur,.2s) var(--tease,ease-out),border-color .35s ease,box-shadow .35s ease}
+.rh-tilt.is-hot{will-change:transform}
+.tile.is-hot .cover-art{transform:scale(1.07) translate3d(calc(var(--px,0) * -16px),calc(var(--py,0) * -12px),0)}
+
+/* 3 · Click particles */
+.rh-ring{position:fixed;z-index:90;pointer-events:none;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:1.5px solid var(--accent);box-shadow:0 0 22px var(--glow),inset 0 0 18px var(--glow)}
+.rh-flash{position:fixed;z-index:89;pointer-events:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%)}
+.rh-spark{position:fixed;z-index:90;pointer-events:none;border-radius:50%;box-shadow:0 0 10px 1px currentColor}
+
+/* 4 · Interactive typography: every word lifts, tilts and glows; text arrives word by word */
 .motion-word{display:inline-block;transform-origin:50% 90%;transition:color .25s ease,transform .35s cubic-bezier(.2,.8,.2,1),text-shadow .35s ease}
-.motion-word:hover{color:var(--accent);transform:translate3d(0,-.12em,0) rotate(-2deg);text-shadow:0 10px 30px var(--glow)}
-.kinetic-text.text-in .motion-word{animation:wordArrive .65s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--word-index,0) * 24ms)}
+.motion-word:hover{color:var(--accent);transform:translate3d(0,-.12em,0) rotate(-2deg);text-shadow:0 0 .6em color-mix(in srgb,var(--accent) 55%,transparent),0 10px 30px var(--glow)}
+.motto .motion-word{color:inherit}
+.motto .motion-word:hover{color:var(--accent)}
+.kinetic-text.text-in .motion-word{animation:wordArrive .7s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(var(--word-index,0) * 28ms)}
+.hero-text.revealed #hName .motion-word{animation:wordArrive .8s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(140ms + var(--word-index,0) * 60ms)}
+[data-rh-static] .motion-word{animation:none!important}
 @keyframes wordArrive{from{opacity:0;transform:translate3d(0,.45em,0) rotateX(-50deg);filter:blur(5px)}to{opacity:1;transform:translate3d(0,0,0) rotateX(0);filter:blur(0)}}
-.tile.motion-tilt,.panel.motion-tilt,.contact.motion-tilt{transform:perspective(950px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) translateY(var(--lift,0px));transform-style:preserve-3d;will-change:transform}
-.tile.motion-tilt:hover,.panel.motion-tilt:hover,.contact.motion-tilt:hover{--lift:-7px}
-.tile .cover-art,.tile .cap,.panel>* ,.contact>*{transform:translateZ(12px)}
-.btn.magnetic,.pbtn.magnetic,.plinks a.magnetic,.chip.magnetic,.term-chips button.magnetic{transform:translate3d(var(--mag-x,0px),var(--mag-y,0px),0)}
-.click-burst{position:fixed;left:var(--x);top:var(--y);width:12px;height:12px;border:1px solid var(--accent);border-radius:50%;pointer-events:none;z-index:100;transform:translate(-50%,-50%);animation:burstRing .7s cubic-bezier(.16,1,.3,1) forwards}
-.click-spark{position:fixed;left:var(--x);top:var(--y);width:5px;height:5px;border-radius:50%;background:var(--spark,var(--accent));box-shadow:0 0 12px var(--spark,var(--accent));pointer-events:none;z-index:100;animation:burstSpark .72s cubic-bezier(.12,.8,.2,1) forwards}
-@keyframes burstRing{0%{opacity:.9;width:8px;height:8px;border-width:2px}100%{opacity:0;width:100px;height:100px;border-width:1px}}
-@keyframes burstSpark{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.1)}}
-.hero-card.motion-hero{transition:transform .22s ease-out;transform:perspective(1400px) rotateX(var(--hero-tilt-y,0deg)) rotateY(var(--hero-tilt-x,0deg))}
-.hero-card.motion-hero::before{transition:background-position .2s ease}
-@media (hover:none),(max-width:700px){#motionAura{display:none}.motion-orb{opacity:.045}.tile.motion-tilt,.panel.motion-tilt,.contact.motion-tilt,.hero-card.motion-hero{transform:none!important}}
-@media (prefers-reduced-motion:reduce){#motionAura,#motionDust,.click-burst,.click-spark{display:none!important}.motion-word{transition:none!important}.tile.motion-tilt,.panel.motion-tilt,.contact.motion-tilt,.hero-card.motion-hero{transform:none!important}}
+
+/* 5 · Ambient objects: soft glowing shapes drifting behind the page */
+#rhAmbient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;contain:strict;--sx:0;--sy:0}
+.rh-obj{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);transform:translate3d(calc(var(--sx) * var(--depth,20) * 1px),calc(var(--sy) * var(--depth,20) * 1px),0);will-change:transform}
+.rh-obj>i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 34%,transparent) 0,color-mix(in srgb,var(--c) 12%,transparent) 42%,transparent 70%);animation:rhDrift var(--dur,40s) ease-in-out var(--delay,0s) infinite alternate}
+.rh-obj.ring>i{background:none;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 34px color-mix(in srgb,var(--c) 30%,transparent),inset 0 0 24px color-mix(in srgb,var(--c) 20%,transparent)}
+@keyframes rhDrift{0%{transform:translate3d(calc(-3vw * var(--k,1)),-2vh,0) scale(.92) rotate(0)}50%{transform:translate3d(calc(4vw * var(--k,1)),5vh,0) scale(1.08) rotate(40deg)}100%{transform:translate3d(calc(-1vw * var(--k,1)),9vh,0) scale(.98) rotate(90deg)}}
+:root[data-theme="light"] .rh-obj>i{opacity:.7}
+
+/* 6 · Magnetic controls: they lean toward the pointer as it approaches */
+.magnetic{transform:translate3d(var(--mag-x,0px),var(--mag-y,0px),0)}
+.magnetic.magnetic:hover{transform:translate3d(var(--mag-x,0px),calc(var(--mag-y,0px) - 2px),0)}
+.term-chips button.magnetic{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s ease,color .2s ease}
+
+@media (hover:none),(max-width:700px){#rhLight{display:none}}
+@media (max-width:700px){.rh-obj.ring{display:none}.rh-obj>i{opacity:.6}}
+@media (prefers-reduced-motion:reduce){#rhLight,#rhAmbient,.rh-ring,.rh-flash,.rh-spark{display:none!important}.motion-word{transition:none!important}.tile.rh-tilt,.panel.rh-tilt,.contact.rh-tilt,.hero-card.rh-tilt,.magnetic{transform:none!important}}
 
 </style>
 </head>
@@ -875,13 +904,6 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   $('#photoDel').addEventListener('click', function () { P().photo = ''; markDirty(); renderHero(); });
 
   /* ---------- publishing ---------- */
-  var RESET = ':root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}';
-  function buildDoc() {
-    var shell = $$('[data-shell]').map(function (el) { return el.outerHTML; }).join('');
-    var json = JSON.stringify(state).replace(/</g, '\\u003c');
-    return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + '</style></head><body>' +
-      shell + '<div id="app"></div><script type="application/json" id="state">' + json + '<\/script><script id="rh-main">' + $('#rh-main').textContent + '<\/script></body></html>';
-  }
   async function publish() {
     if (!canEdit || !adminSession || adminSession.user.id !== ADMIN_UID) { toast('Please sign in as the site administrator.'); return; }
     var btn = $('#publishBtn'); btn.disabled = true; btn.textContent = 'Publishing…';
@@ -1013,56 +1035,192 @@ body.editing .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 
 
 
-  /* Rich pointer and click interactions. Delegated handlers also cover newly rendered project cards. */
-  (function initInteractiveMotion(){
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (reduce) return;
-    var dust = document.createElement('div'); dust.id='motionDust'; dust.setAttribute('aria-hidden','true');
-    for (var oi=0; oi<3; oi++) { var orb=document.createElement('i'); orb.className='motion-orb'; orb.style.left=(12+oi*34)+'%'; orb.style.top=(18+oi*29)+'%'; dust.appendChild(orb); }
-    document.body.insertBefore(dust, document.body.firstChild);
-    var aura=document.createElement('div'); aura.id='motionAura'; aura.setAttribute('aria-hidden','true'); document.body.appendChild(aura);
-    var lastMove=0;
-    if (fine) {
-      document.addEventListener('pointermove',function(e){
-        var now=performance.now(); if(now-lastMove<16)return; lastMove=now;
-        aura.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0) translate(-50%,-50%)';
-        var card=e.target.closest && e.target.closest('.tile,.panel,.contact');
-        $$('.tile.motion-tilt,.panel.motion-tilt,.contact.motion-tilt').forEach(function(el){if(el!==card){el.style.setProperty('--tilt-x','0deg');el.style.setProperty('--tilt-y','0deg');}});
-        if(card){
-          card.classList.add('motion-tilt'); var r=card.getBoundingClientRect();
-          var px=(e.clientX-r.left)/r.width, py=(e.clientY-r.top)/r.height;
-          card.style.setProperty('--tilt-x',((px-.5)*9).toFixed(2)+'deg');
-          card.style.setProperty('--tilt-y',((.5-py)*9).toFixed(2)+'deg');
-        }
-        var magnetic=e.target.closest && e.target.closest('.btn,.pbtn,.plinks a,.chip,.term-chips button');
-        $$('.magnetic').forEach(function(el){if(el!==magnetic){el.style.setProperty('--mag-x','0px');el.style.setProperty('--mag-y','0px');}});
-        if(magnetic){magnetic.classList.add('magnetic');var b=magnetic.getBoundingClientRect();magnetic.style.setProperty('--mag-x',((e.clientX-(b.left+b.width/2))*.12).toFixed(1)+'px');magnetic.style.setProperty('--mag-y',((e.clientY-(b.top+b.height/2))*.16).toFixed(1)+'px');}
-        var hero=e.target.closest && e.target.closest('.hero-card');
-        if(hero){var hr=hero.getBoundingClientRect(), hx=(e.clientX-hr.left)/hr.width, hy=(e.clientY-hr.top)/hr.height;hero.classList.add('motion-hero');hero.style.setProperty('--hero-tilt-x',((hx-.5)*1.8).toFixed(2)+'deg');hero.style.setProperty('--hero-tilt-y',((.5-hy)*1.8).toFixed(2)+'deg');}
-      },{passive:true});
-      document.addEventListener('pointerout',function(e){var el=e.target;if(!el||!el.closest)return;var c=el.closest('.tile.motion-tilt,.panel.motion-tilt,.contact.motion-tilt');if(c&&!c.contains(e.relatedTarget)){c.style.setProperty('--tilt-x','0deg');c.style.setProperty('--tilt-y','0deg');}var h=el.closest('.hero-card.motion-hero');if(h&&!h.contains(e.relatedTarget)){h.style.setProperty('--hero-tilt-x','0deg');h.style.setProperty('--hero-tilt-y','0deg');}});
-    }
-    document.addEventListener('click',function(e){
-      if(e.button!==0 || e.target.closest('input,textarea,select,dialog'))return;
-      var x=e.clientX,y=e.clientY;
-      var ring=document.createElement('span');ring.className='click-burst';ring.style.setProperty('--x',x+'px');ring.style.setProperty('--y',y+'px');document.body.appendChild(ring);ring.addEventListener('animationend',function(){ring.remove();},{once:true});
-      for(var i=0;i<9;i++){
-        var a=(Math.PI*2*i/9)+(Math.random()-.5)*.28, dist=28+Math.random()*34;
-        var dot=document.createElement('i');dot.className='click-spark';dot.style.setProperty('--x',x+'px');dot.style.setProperty('--y',y+'px');dot.style.setProperty('--dx',(Math.cos(a)*dist)+'px');dot.style.setProperty('--dy',(Math.sin(a)*dist)+'px');dot.style.setProperty('--spark',i%3===0?'var(--accent2)':'var(--accent)');document.body.appendChild(dot);dot.addEventListener('animationend',function(){this.remove();},{once:true});
-      }
+  /* ---------- interactive motion layer ----------
+     1 cursor light · 2 tilting cards · 3 click particles · 4 word typography · 5 ambient objects · 6 magnetic controls.
+     Skipped entirely for reduced motion; pointer effects only run with a mouse or pen. */
+  (function initMotion() {
+    if (reduced) return;
+    var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    var body = document.body, root = document.documentElement;
+    var CARD = '.tile,.panel,.contact,.hero-card';
+    var MAG = '.btn,.pbtn,.plinks a,button.chip,.term-chips button';
+    var WORDS = '.hero-text h1,.sec-head h2,.about-text,.motto';
+    function clamp(v, lim) { return Math.max(-lim, Math.min(lim, v)); }
+
+    /* 5 · ambient objects: x, y, size, pointer-parallax depth, colour, drift seconds, delay, direction, ring */
+    var amb = h('div', { id: 'rhAmbient', 'aria-hidden': 'true' });
+    [
+      ['10%', '16%', 'clamp(240px,32vw,500px)', 26, 'accent', 40, -8, 1, 0],
+      ['88%', '32%', 'clamp(180px,24vw,380px)', 40, 'accent2', 46, -20, -1, 0],
+      ['62%', '88%', 'clamp(220px,30vw,460px)', 20, 'accent', 52, -30, 1, 0],
+      ['22%', '74%', 'clamp(140px,18vw,280px)', 56, 'accent2', 36, -12, -1, 0],
+      ['50%', '48%', 'clamp(160px,20vw,320px)', 14, 'accent', 58, -40, 1, 0],
+      ['80%', '12%', '96px', 70, 'accent', 30, -5, 1, 1],
+      ['14%', '46%', '48px', 86, 'accent2', 26, -14, -1, 1],
+      ['72%', '66%', '28px', 100, 'accent', 22, -9, 1, 1]
+    ].forEach(function (o) {
+      amb.append(h('div', { class: 'rh-obj' + (o[8] ? ' ring' : ''), style: '--x:' + o[0] + ';--y:' + o[1] + ';--s:' + o[2] + ';--depth:' + o[3] + ';--c:var(--' + o[4] + ');--dur:' + o[5] + 's;--delay:' + o[6] + 's;--k:' + o[7] }, h('i')));
     });
-    /* Make headings feel tactile: individual words lift on hover and cascade into view. */
-    $$('.hero-text h1,.sec-head h2,.about-text,.motto').forEach(function(el){
-      if(el.dataset.wordsReady)return; el.dataset.wordsReady='1';
-      var text=el.textContent; if(!text.trim())return;
-      el.textContent=''; text.split(/(\s+)/).forEach(function(part){
-        if(/^\s+$/.test(part)){el.appendChild(document.createTextNode(part));return;}
-        var w=document.createElement('span');w.className='motion-word';w.style.setProperty('--word-index',String(el.children.length%24));w.textContent=part;el.appendChild(w);
+    body.insertBefore(amb, body.firstChild);
+
+    /* 4 · word typography: split headings into words, keeping any inner markup (such as the accented motto) */
+    function splitWords(el) {
+      if (el.querySelector('.motion-word') || !el.textContent.trim()) return;
+      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n, idx = 0;
+      while ((n = walker.nextNode())) nodes.push(n);
+      nodes.forEach(function (node) {
+        var frag = document.createDocumentFragment();
+        node.nodeValue.split(/(\s+)/).forEach(function (part) {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+          var w = document.createElement('span');
+          w.className = 'motion-word'; w.style.setProperty('--word-index', String(Math.min(idx++, 30))); w.textContent = part;
+          frag.appendChild(w);
+        });
+        node.parentNode.replaceChild(frag, node);
       });
+      /* Text already on screen when it is re-rendered (for example after content loads) must not replay its entrance. */
+      var hero = el.closest('.hero-text');
+      if (el.classList.contains('text-in') || (hero && hero.classList.contains('revealed'))) el.setAttribute('data-rh-static', '');
+      else el.removeAttribute('data-rh-static');
+    }
+    function splitAll() { $$(WORDS).forEach(splitWords); }
+    splitAll();
+    var wordObserver = new MutationObserver(splitAll);
+    ['#hName', '#hBio', '#motto'].forEach(function (s) { var n = $(s); if (n) wordObserver.observe(n, { childList: true }); });
+
+    /* 3 · click particles */
+    var live = 0;
+    function burst(x, y) {
+      var at = 'left:' + x + 'px;top:' + y + 'px;';
+      var flash = h('span', { class: 'rh-flash', style: at });
+      var ring = h('span', { class: 'rh-ring', style: at });
+      body.append(flash, ring);
+      flash.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = function () { flash.remove(); };
+      ring.animate([{ transform: 'scale(.1)', opacity: .95 }, { transform: 'scale(1)', opacity: 0 }], { duration: 850, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = function () { ring.remove(); };
+      if (live > 140) return;
+      var count = 14;
+      for (var i = 0; i < count; i++) {
+        var ang = Math.PI * 2 * i / count + (Math.random() - .5) * .5, dist = 46 + Math.random() * 78, size = 3 + Math.random() * 3;
+        var dot = h('i', { class: 'rh-spark', style: at + 'width:' + size + 'px;height:' + size + 'px;margin:' + (-size / 2) + 'px 0 0 ' + (-size / 2) + 'px;background:currentColor;color:var(' + (i % 3 === 0 ? '--accent2' : '--accent') + ')' });
+        body.append(dot); live++;
+        dot.animate([
+          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+          { transform: 'translate3d(' + (Math.cos(ang) * dist).toFixed(1) + 'px,' + (Math.sin(ang) * dist + 16).toFixed(1) + 'px,0) scale(.2)', opacity: 0 }
+        ], { duration: 650 + Math.random() * 450, easing: 'cubic-bezier(.12,.8,.2,1)' }).onfinish = (function (d) { return function () { d.remove(); live--; }; })(dot);
+      }
+    }
+    document.addEventListener('click', function (e) {
+      if (e.button !== 0 || e.detail === 0) return; /* detail 0 = keyboard or scripted click: no pointer position */
+      if (e.target.closest && e.target.closest('input,textarea,select,dialog,[data-no-fx]')) return;
+      var sel = window.getSelection && window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      burst(e.clientX, e.clientY);
     });
-    /* Add magnetic behavior classes to controls already present; delegated pointer handler covers future ones. */
-    $$('.btn,.pbtn,.plinks a,.chip,.term-chips button').forEach(function(el){el.classList.add('magnetic');});
+
+    if (!fine) return;
+
+    /* 1 · cursor light, 2 · tilting cards, 5 · parallax for ambient objects, 6 · magnetic controls.
+       One animation frame loop does all pointer work, and it sleeps when nothing is moving. */
+    var light = h('div', { id: 'rhLight', 'aria-hidden': 'true' });
+    body.append(light);
+    var mx = -9999, my = -9999, lx = 0, ly = 0, sx = 0, sy = 0, inside = false, dirty = false, running = false, active = null;
+
+    function schedule() { if (!running) { running = true; requestAnimationFrame(tick); } }
+
+    function cfg(card) {
+      if (card.classList.contains('hero-card')) return { a: 1.4, lift: 0 };
+      if (card.classList.contains('tile')) return { a: 4, lift: -7 };
+      return { a: 2.5, lift: -4 };
+    }
+    function release(card) {
+      card.classList.remove('is-hot');
+      card.style.setProperty('--tdur', '.9s'); card.style.setProperty('--tease', 'cubic-bezier(.16,1,.3,1)');
+      card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); card.style.setProperty('--lift', '0px');
+      card.style.setProperty('--px', '0'); card.style.setProperty('--py', '0');
+    }
+    function tilt() {
+      var open = document.querySelector('dialog[open]');
+      var el = open ? null : document.elementFromPoint(mx, my);
+      var card = el && el.closest ? el.closest(CARD) : null;
+      if (!card && active && !open) { /* keep the lifted card while the pointer is in the strip it just vacated */
+        var ar = active.getBoundingClientRect();
+        if (mx >= ar.left && mx <= ar.right && my >= ar.top - 4 && my <= ar.bottom + 10) card = active;
+      }
+      if (card !== active) {
+        if (active) release(active);
+        active = card;
+        if (card) {
+          card.classList.add('rh-tilt', 'is-hot');
+          card.style.setProperty('--tdur', '.2s'); card.style.setProperty('--tease', 'ease-out');
+        }
+      }
+      if (!card) return;
+      var r = card.getBoundingClientRect(), c = cfg(card);
+      var nx = Math.max(-.5, Math.min(.5, (mx - r.left) / r.width - .5)), ny = Math.max(-.5, Math.min(.5, (my - r.top) / r.height - .5));
+      card.style.setProperty('--ry', (nx * 2 * c.a).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', (-ny * 2 * c.a).toFixed(2) + 'deg');
+      card.style.setProperty('--lift', c.lift + 'px');
+      card.style.setProperty('--persp', Math.round(Math.max(1000, r.width * 1.6)) + 'px'); /* wide cards need a longer lens or the edges skew too much */
+      card.style.setProperty('--px', nx.toFixed(3)); card.style.setProperty('--py', ny.toFixed(3));
+    }
+    function magnet() {
+      var list = document.querySelectorAll(MAG), open = document.querySelector('dialog[open]'), jobs = [], i;
+      for (i = 0; i < list.length; i++) { /* read everything first, write afterwards, to avoid layout thrash */
+        var el = list[i], r = el.getBoundingClientRect(), tx = 0, ty = 0;
+        if (r.width && r.height && !el.disabled && !(open && !open.contains(el))) {
+          var ox = 0, oy = 0;
+          if (el.classList.contains('magnetic')) {
+            var t = getComputedStyle(el).transform;
+            if (t && t !== 'none') { var m = new DOMMatrixReadOnly(t); ox = m.m41; oy = m.m42; }
+          }
+          var cx = r.left - ox + r.width / 2, cy = r.top - oy + r.height / 2, dx = mx - cx, dy = my - cy;
+          var gx = Math.max(0, Math.abs(dx) - r.width / 2), gy = Math.max(0, Math.abs(dy) - r.height / 2);
+          var gap = Math.sqrt(gx * gx + gy * gy), f = gap >= 44 ? 0 : 1 - gap / 44, cap = el.matches('.plinks a') ? 4 : 9;
+          tx = clamp(dx * .3 * f, cap); ty = clamp(dy * .4 * f, cap);
+        }
+        jobs.push([el, tx, ty]);
+      }
+      jobs.forEach(function (j) {
+        var el = j[0], was = el._rhm || [0, 0], x = Math.round(j[1] * 10) / 10, y = Math.round(j[2] * 10) / 10;
+        if (was[0] === x && was[1] === y) return;
+        el._rhm = [x, y];
+        if (!x && !y && !el.classList.contains('magnetic')) return;
+        el.classList.add('magnetic');
+        el.style.setProperty('--mag-x', x + 'px'); el.style.setProperty('--mag-y', y + 'px');
+      });
+    }
+    var lastTs = 0;
+    function tick(ts) {
+      running = false;
+      var dt = lastTs ? Math.min(64, ts - lastTs) : 16.7, k1 = 1 - Math.pow(.84, dt / 16.7), k2 = 1 - Math.pow(.94, dt / 16.7);
+      lastTs = ts; /* easing is time-based, so it feels the same at 30, 60 or 144 fps */
+      var dx = mx - lx, dy = my - ly, tx = mx / innerWidth - .5, ty = my / innerHeight - .5, more = false;
+      if (inside) {
+        lx += dx * k1; ly += dy * k1;
+        light.style.transform = 'translate3d(' + lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px,0)';
+        sx += (tx - sx) * k2; sy += (ty - sy) * k2;
+        amb.style.setProperty('--sx', sx.toFixed(4)); amb.style.setProperty('--sy', sy.toFixed(4));
+        more = Math.abs(dx) > .4 || Math.abs(dy) > .4 || Math.abs(tx - sx) > .001 || Math.abs(ty - sy) > .001;
+      }
+      if (dirty) { dirty = false; tilt(); magnet(); }
+      if (more) schedule(); else lastTs = 0;
+    }
+    function leave() {
+      inside = false; mx = my = -9999; dirty = true;
+      light.classList.remove('on');
+      schedule();
+    }
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
+      mx = e.clientX; my = e.clientY; dirty = true;
+      if (!inside) { inside = true; lx = mx; ly = my; light.classList.add('on'); }
+      schedule();
+    }, { passive: true });
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) leave(); });
+    window.addEventListener('blur', leave);
+    window.addEventListener('scroll', function () { if (inside) { dirty = true; schedule(); } }, { passive: true });
+    window.addEventListener('resize', function () { if (inside) { dirty = true; schedule(); } }, { passive: true });
   })();
 
   var spyIds = ['home', 'about', 'projects', 'stack', 'roadmap', 'connect'];
