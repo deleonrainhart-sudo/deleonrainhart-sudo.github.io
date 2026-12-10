@@ -323,9 +323,19 @@ body{isolation:isolate}
 .motion-word:hover{color:var(--accent);transform:translate3d(0,-.12em,0) rotate(-2deg);text-shadow:0 0 .6em color-mix(in srgb,var(--accent) 55%,transparent),0 10px 30px var(--glow)}
 .motto .motion-word{color:inherit}
 .motto .motion-word:hover{color:var(--accent)}
-.kinetic-text.text-in .motion-word{animation:wordArrive .7s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(var(--word-index,0) * 28ms)}
-.hero-text.revealed #hName .motion-word{animation:wordArrive .8s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(140ms + var(--word-index,0) * 60ms)}
-[data-rh-static] .motion-word{animation:none!important}
+/* Floating text: headline words drift a few pixels on a slow loop, each word a little out of step so they ripple.
+   Uses the separate `translate` property, so hover lift and tilt still work on top of it. */
+@media (prefers-reduced-motion:no-preference){
+  .motion-word{animation:rhBob 7s ease-in-out calc(var(--word-index,0) * -.9s) infinite}
+  .kinetic-text.text-in .motion-word{animation:wordArrive .7s cubic-bezier(.16,1,.3,1) calc(var(--word-index,0) * 28ms) backwards,rhBob 7s ease-in-out calc(var(--word-index,0) * -.9s) infinite}
+  .hero-text.revealed #hName .motion-word{animation:wordArrive .8s cubic-bezier(.16,1,.3,1) calc(140ms + var(--word-index,0) * 60ms) backwards,rhBob 7s ease-in-out calc(var(--word-index,0) * -.9s) infinite}
+  [data-rh-static] .motion-word{animation:rhBob 7s ease-in-out calc(var(--word-index,0) * -.9s) infinite!important}
+  .i-am{animation:rhBobPx 8s ease-in-out -1s infinite}
+  .lede{animation:rhBobPx 9s ease-in-out -4s infinite}
+  .label{animation:rhBobPx 6.5s ease-in-out -2s infinite}
+}
+@keyframes rhBob{0%,100%{translate:0 0}25%{translate:.018em -.022em}50%{translate:0 -.045em}75%{translate:-.018em -.022em}}
+@keyframes rhBobPx{0%,100%{translate:0 0}50%{translate:0 -3px}}
 @keyframes wordArrive{from{opacity:0;transform:translate3d(0,.45em,0) rotateX(-50deg);filter:blur(5px)}to{opacity:1;transform:translate3d(0,0,0) rotateX(0);filter:blur(0)}}
 
 /* 5 · Ambient objects: soft glowing shapes drifting behind the page */
@@ -376,6 +386,26 @@ body{isolation:isolate}
   @keyframes rhFade{from{opacity:0}}
   /* 13 · Light and dark themes cross-fade instead of snapping */
   html.rh-theme-fade *{transition:background-color .5s ease,color .5s ease,border-color .5s ease,fill .5s ease,stroke .5s ease!important}
+}
+
+/* 14 · Label shine, chip cascade, cover wipe, arrow nudge, live status dot */
+.label{position:relative;clip-path:inset(0 round 999px)}
+.label::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--accent) 26%,transparent) 50%,transparent 70%);transform:translateX(-130%)}
+.go{transition:transform .35s cubic-bezier(.2,.8,.2,1),background-color .3s ease,color .3s ease}
+.tile.is-hot .go{transform:translate3d(3px,-3px,0) scale(1.1);background:var(--accent);color:var(--accent-ink)}
+.rh-mote{position:absolute;left:var(--x);bottom:-12px;width:var(--m,4px);height:var(--m,4px);border-radius:50%;background:var(--c);box-shadow:0 0 10px 2px color-mix(in srgb,var(--c) 55%,transparent);opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .label::after{animation:rhShine 7s ease-in-out 1.5s infinite}
+  @keyframes rhShine{0%,62%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+  .revealed .chips .chip{animation:rhChipIn .6s cubic-bezier(.16,1,.3,1) backwards}
+  .revealed .chips li:nth-child(1) .chip{animation-delay:.10s}.revealed .chips li:nth-child(2) .chip{animation-delay:.17s}.revealed .chips li:nth-child(3) .chip{animation-delay:.24s}.revealed .chips li:nth-child(4) .chip{animation-delay:.31s}.revealed .chips li:nth-child(5) .chip{animation-delay:.38s}.revealed .chips li:nth-child(6) .chip{animation-delay:.45s}.revealed .chips li:nth-child(n+7) .chip{animation-delay:.52s}
+  @keyframes rhChipIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.9)}}
+  .tile.revealed .cover{animation:rhWipe 1.2s cubic-bezier(.65,0,.15,1) backwards}
+  @keyframes rhWipe{from{clip-path:inset(0 100% 0 0 round 26px)}to{clip-path:inset(0 0 0 0 round 26px)}}
+  .pill-s::before{animation:rhPing 2.8s ease-out infinite}
+  @keyframes rhPing{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--dot) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+  .rh-mote{animation:rhMote var(--dur,28s) linear var(--delay,0s) infinite}
+  @keyframes rhMote{0%{opacity:0;transform:translate3d(0,0,0)}10%{opacity:.7}50%{opacity:.4;transform:translate3d(var(--sway,30px),-55vh,0)}90%{opacity:.6}100%{opacity:0;transform:translate3d(calc(var(--sway,30px) * -1),-112vh,0)}}
 }
 
 @media (hover:none),(max-width:700px){#rhLight,#rhCursor,#rhDot{display:none}}
@@ -1098,6 +1128,9 @@ body{isolation:isolate}
     ].forEach(function (o) {
       amb.append(h('div', { class: 'rh-obj' + (o[8] ? ' ring' : ''), style: '--x:' + o[0] + ';--y:' + o[1] + ';--s:' + o[2] + ';--depth:' + o[3] + ';--c:var(--' + o[4] + ');--dur:' + o[5] + 's;--delay:' + o[6] + 's;--k:' + o[7] }, h('i')));
     });
+    for (var mi = 0, motes = window.innerWidth < 700 ? 7 : 14; mi < motes; mi++) { /* tiny drifting specks of light */
+      amb.append(h('i', { class: 'rh-mote', style: '--x:' + (2 + Math.random() * 96).toFixed(1) + '%;--m:' + (2.5 + Math.random() * 2.5).toFixed(1) + 'px;--dur:' + (20 + Math.random() * 22).toFixed(1) + 's;--delay:-' + (Math.random() * 30).toFixed(1) + 's;--sway:' + ((Math.random() - .5) * 90).toFixed(0) + 'px;--c:var(' + (mi % 3 === 0 ? '--accent2' : '--accent') + ')' }));
+    }
     body.insertBefore(amb, body.firstChild);
 
     /* 4 · word typography: split headings into words, keeping any inner markup (such as the accented motto) */
@@ -1123,6 +1156,22 @@ body{isolation:isolate}
     }
     function splitAll() { $$(WORDS).forEach(splitWords); }
     splitAll();
+    /* The technology count in the About facts counts up once, the first time it scrolls into view. */
+    var stat = $('#fStack');
+    if (stat && 'IntersectionObserver' in window) {
+      var statIO = new IntersectionObserver(function (es) {
+        if (!es.some(function (en) { return en.isIntersecting; })) return;
+        statIO.disconnect();
+        var m = /^(\d+)(.*)$/.exec(stat.textContent.trim()); if (!m) return;
+        var total = +m[1], tail = m[2], t0 = performance.now();
+        (function step(t) {
+          var p = Math.min(1, (t - t0) / 1000);
+          stat.textContent = Math.round(total * (1 - Math.pow(1 - p, 3))) + tail;
+          if (p < 1) requestAnimationFrame(step);
+        })(t0);
+      }, { threshold: .6 });
+      statIO.observe(stat);
+    }
     var wordObserver = new MutationObserver(splitAll);
     ['#hName', '#hBio', '#motto'].forEach(function (s) { var n = $(s); if (n) wordObserver.observe(n, { childList: true }); });
 
